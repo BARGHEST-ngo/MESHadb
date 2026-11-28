@@ -1,6 +1,3 @@
-// Copyright (c) BARGHEST
-// SPDX-License-Identifier: AGPL-3.0-or-later
-
 package com.barghest.mesh.ui.view.mesh
 
 import androidx.activity.compose.BackHandler

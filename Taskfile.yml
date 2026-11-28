@@ -1,6 +1,4 @@
 # yaml-language-server: $schema=https://taskfile.dev/schema.json
-# Copyright (c) BARGHEST
-# SPDX-License-Identifier: AGPL-3.0-or-later
 
 version: '3'
 silent: true

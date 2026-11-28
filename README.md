@@ -201,6 +201,6 @@ MESHadb is supported by the [Open Technology Fund](https://www.opentech.fund/) t
 
 ## License
 
-MESHadb is licensed under the [GNU Affero General Public License v3.0 or later](LICENSE) (AGPL-3.0-or-later). All modifications and additions by BARGHEST are Copyright (c) BARGHEST.
+MESHadb is licensed under the [MIT license](LICENSE).
 
 Portions are derived from [AndroidQF](https://github.com/mvt-project/androidqf) under the [MVT License 1.1](https://license.mvt.re/1.1/). Third-party components keep their own copyrights and licenses.

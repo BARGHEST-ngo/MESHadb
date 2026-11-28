@@ -73,7 +73,7 @@
     <string name="acknowledgements">Acknowledgements</string>
     <string name="privacy_policy">Privacy Policy</string>
     <string name="terms_of_service">Terms of Service</string>
-    <string name="about_view_footnotes">WireGuard is a registered trademark of Jason A. Donenfeld.\nPortions Copyright (c) BARGHEST and licensed under AGPL-3.0-or-later.</string>
+    <string name="about_view_footnotes">WireGuard is a registered trademark of Jason A. Donenfeld.\nLicensed under the MIT license.</string>
     <string name="managed_by">Managed by</string>
 
     <!-- Strings for the bug reporting screen -->
@@ -435,7 +435,7 @@
     <string name="mesh_set_version">MESH v%1$s</string>
     <string name="mesh_set_source">View source on GitHub</string>
     <string name="mesh_set_license">Open-source license</string>
-    <string name="mesh_set_license_sub">AGPL-3.0-or-later</string>
+    <string name="mesh_set_license_sub">MIT</string>
     <string name="mesh_set_footer">MESH · the app collects no data</string>
 
     <!-- Learn -->

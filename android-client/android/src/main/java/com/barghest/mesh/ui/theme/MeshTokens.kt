@@ -1,6 +1,3 @@
-// Copyright (c) BARGHEST
-// SPDX-License-Identifier: AGPL-3.0-or-later
-
 package com.barghest.mesh.ui.theme
 
 import androidx.compose.material3.ColorScheme

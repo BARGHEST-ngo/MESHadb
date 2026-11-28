@@ -1,5 +1,3 @@
-// Copyright (c) BARGHEST
-// SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Portions of this code are derived from androidqf (Android Quick Forensics)
 // Copyright (c) 2021–2022 Claudio Guarnieri.

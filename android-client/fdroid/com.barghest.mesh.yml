@@ -2,7 +2,7 @@ Categories:
   - Connectivity
   - Security
   - VPN & Proxy
-License: AGPL-3.0-or-later
+License: MIT
 WebSite: https://barghest.asia/work/mesh/
 SourceCode: https://github.com/BARGHEST-ngo/MESH
 IssueTracker: https://github.com/BARGHEST-ngo/MESH/issues
