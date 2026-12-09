@@ -438,6 +438,12 @@
     <string name="mesh_set_license_sub">AGPL-3.0-or-later</string>
     <string name="mesh_set_footer">MESH · the app collects no data</string>
 
+    <string name="mesh_set_group_tools">Tools</string>
+    <string name="mesh_set_capture">Traffic capture</string>
+    <string name="mesh_set_capture_off">Record this device\'s traffic to a file</string>
+    <string name="mesh_set_capture_on">Recording…</string>
+    <string name="mesh_set_capture_busy">End the session to start a capture</string>
+
     <!-- Learn -->
     <string name="mesh_learn_topbar">How a session works</string>
     <string name="mesh_learn_intro">A session is a temporary, private connection between your phone (the peer node) and an authority node you trust. Here\'s the whole thing, start to finish.</string>

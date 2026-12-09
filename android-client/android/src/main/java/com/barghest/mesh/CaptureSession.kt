@@ -6,6 +6,9 @@ package com.barghest.mesh
 import android.content.Context
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.barghest.meshnet.meshnetmobile.LocalForwarder
 import org.barghest.meshnet.meshnetmobile.Meshnetmobile
 import java.io.File
@@ -22,9 +25,10 @@ object CaptureSession {
     class Result(val file: File, val error: String?)
 
     private class Running(val forwarder: LocalForwarder, val file: File)
-    @Volatile private var running: Running? = null
-    val isRunning: Boolean
-        get() = running != null
+    private var running: Running? = null
+    private val _active = MutableStateFlow(false)
+    val active: StateFlow<Boolean> = _active.asStateFlow()
+    val isRunning: Boolean get() = _active.value
 
     fun capturesDir(context: Context): File = File(context.filesDir, "captures").apply { mkdirs() }
 
@@ -45,6 +49,7 @@ object CaptureSession {
             // MESHnet owns both fds from here, and closes them on error too.
             val forwarder = Meshnetmobile.startLocalForwarding(vpn.detachFd().toLong(), capture.detachFd().toLong())
             running = Running(forwarder, out)
+            _active.value = true
             Log.d(TAG, "capture started: ${out.name}")
             out
         } catch (e: Exception) {
@@ -58,6 +63,7 @@ object CaptureSession {
     fun stop(): Result? {
         val r = running ?: return null
         running = null
+        _active.value = false
 
         r.forwarder.stop()
         val err = r.forwarder.captureErr().ifEmpty { null }

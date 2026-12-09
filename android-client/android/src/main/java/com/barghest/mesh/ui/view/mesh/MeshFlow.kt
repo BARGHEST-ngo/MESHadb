@@ -35,6 +35,8 @@ data class MeshLiveEnv(
     val onStartSession: () -> Unit,
     val onEndSession: () -> Unit,
     val onOpenSplitTunnel: () -> Unit,
+    val capturing: Boolean,
+    val onCaptureChange: (Boolean) -> Unit,
 )
 
 /** Host for the redesigned MESH client; [onExit] fires when backing out of the root. */
@@ -71,6 +73,9 @@ fun MeshFlow(env: MeshLiveEnv, onExit: () -> Unit = {}) {
     val settingsLive = remember(env) {
         MeshSettingsLive(
             onOpenSplitTunnel = env.onOpenSplitTunnel,
+            capturing = env.capturing,
+            canCapture = !env.connected,
+            onCaptureChange = env.onCaptureChange,
         )
     }
 

@@ -24,6 +24,7 @@ import android.database.ContentObserver
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -37,6 +38,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.registerForActivityResult
 import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -147,6 +149,7 @@ import java.io.InputStreamReader
 class MainActivity : ComponentActivity() {
     private lateinit var navController: NavHostController
     private lateinit var vpnPermissionLauncher: ActivityResultLauncher<Intent>
+    private lateinit var capturePermissionLauncher: ActivityResultLauncher<Intent>
     private lateinit var appViewModel: AppViewModel
     private lateinit var viewModel: MainViewModel
 
@@ -218,6 +221,15 @@ class MainActivity : ComponentActivity() {
                             }.setNegativeButton(R.string.cancel, null)
                             .show()
                     }
+                }
+            }
+        capturePermissionLauncher =
+            registerForActivityResult(VpnPermissionContract()) { granted ->
+                if (granted) {
+                    appViewModel.setVpnPrepared(true)
+                    App.get().startCapture()
+                } else {
+                    TSLog.d("VpnPermission", "capture: permission denied")
                 }
             }
         viewModel.setVpnPermissionLauncher(vpnPermissionLauncher)
@@ -511,9 +523,10 @@ class MainActivity : ComponentActivity() {
                                 val ipnState by viewModel.ipnState.collectAsState(initial = Ipn.State.NoState)
                                 val vpnActive by appViewModel.vpnActive.collectAsState(initial = false)
                                 val netmap by viewModel.netmap.collectAsState(initial = null)
+                                val capturing by CaptureSession.active.collectAsState()
                                 // Map IPN state -> UI env once per backend change, not on every recomposition,
                                 // so MeshFlow's subtree can skip while a session streams netmap updates.
-                                val env = remember(ipnState, vpnActive, netmap, adbWifiEnabled) {
+                                val env = remember(ipnState, vpnActive, netmap, adbWifiEnabled, capturing) {
                                     val peer = netmap?.Peers?.firstOrNull()
                                     val analyst = peer?.let {
                                         MeshDefaults.analyst.copy(
@@ -528,6 +541,8 @@ class MainActivity : ComponentActivity() {
                                         onStartSession = { showQRScanFromHome = true },
                                         onEndSession = { viewModel.toggleVpn(desiredState = false) },
                                         onOpenSplitTunnel = { navController.navigate("splitTunneling") },
+                                        capturing = capturing,
+                                        onCaptureChange = { on -> if (on) startCapture() else App.get().stopCapture() },
                                     )
                                 }
                                 MeshFlow(env = env, onExit = { moveTaskToBack(true) })
@@ -687,6 +702,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun startCapture() {
+        val consent = VpnService.prepare(this)
+        if (consent != null) capturePermissionLauncher.launch(consent) else App.get().startCapture()
     }
 
     private fun processMeshUri(uri: Uri) {
