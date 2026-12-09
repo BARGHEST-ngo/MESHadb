@@ -20,8 +20,8 @@ RELEASE_AAB := mesh-release.aab
 
 # The MESHnet library downloaded from a MESHnet release
 # Keep MESHNET_VERSION in sync with the analyst's go.mod
-MESHNET_VERSION := v0.2.3-alpha
-MESHNET_SHA256 := 9c775ecb2092f3145c239b01602d98548f619e82e8dab71b632e3aba9273f378
+MESHNET_VERSION := v0.3.0-alpha
+MESHNET_SHA256 := 1d15b60912c1895511e7e6ce9eee2f92f42f61c01f025ad836479065dda8f54e
 MESHNET_AAR := android/libs/meshnet.aar
 
 # Android SDK & Tools settings.

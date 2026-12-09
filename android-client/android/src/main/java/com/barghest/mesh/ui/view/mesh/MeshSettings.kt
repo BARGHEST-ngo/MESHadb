@@ -18,16 +18,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,13 +45,12 @@ import com.barghest.mesh.ui.theme.meshBgRaised
 import com.barghest.mesh.ui.theme.meshBorder
 import com.barghest.mesh.ui.theme.meshBorderHi
 import com.barghest.mesh.ui.theme.meshCard
-import com.barghest.mesh.ui.theme.meshGreen
-import com.barghest.mesh.ui.theme.meshGreenDim
 import com.barghest.mesh.ui.theme.meshMuted
 import com.barghest.mesh.ui.theme.meshRed
 import com.barghest.mesh.ui.theme.meshRedDim
 import com.barghest.mesh.ui.theme.meshText
 import com.barghest.mesh.ui.theme.meshText2
+import com.barghest.mesh.ui.view.TintedSwitch
 
 @Composable
 private fun SettingRow(
@@ -94,6 +89,10 @@ private fun Group(label: String, content: @Composable () -> Unit) {
 /** Live Settings wiring. */
 data class MeshSettingsLive(
     val onOpenSplitTunnel: () -> Unit,
+    val capturing: Boolean,
+    val canCapture: Boolean,
+    val onCaptureChange: (Boolean) -> Unit,
+    val onOpenCaptures: () -> Unit,
 )
 
 @Composable
@@ -106,6 +105,26 @@ fun MeshSettingsScreen(onBack: () -> Unit, live: MeshSettingsLive) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp)) {
             Group(stringResource(R.string.mesh_set_group_network)) {
                 SettingRow("grid", stringResource(R.string.mesh_set_split), stringResource(R.string.mesh_set_split_sub), onClick = live.onOpenSplitTunnel)
+            }
+            Group(stringResource(R.string.mesh_set_group_tools)) {
+                val toggle = { live.onCaptureChange(!live.capturing) }
+                SettingRow(
+                    "pulse",
+                    stringResource(R.string.mesh_set_capture),
+                    stringResource(
+                        when {
+                            live.capturing -> R.string.mesh_set_capture_on
+                            live.canCapture -> R.string.mesh_set_capture_off
+                            else -> R.string.mesh_set_capture_busy
+                        }),
+                    onClick = if (live.capturing || live.canCapture) toggle else null,
+                    control = { TintedSwitch(live.capturing, { live.onCaptureChange(it) }, enabled = live.capturing || live.canCapture) },
+                )
+                MeshDivider()
+                SettingRow("file",
+                    stringResource(R.string.mesh_set_captures),
+                    stringResource(R.string.mesh_set_captures_sub),
+                    onClick = live.onOpenCaptures)
             }
             Group(stringResource(R.string.mesh_set_group_about)) {
                 SettingRow("info", stringResource(R.string.mesh_set_version, AppVersion.Short()), stringResource(R.string.mesh_set_source), onClick = { uriHandler.openUri(Links.SOURCE_REPO_URL) })

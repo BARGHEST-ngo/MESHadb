@@ -23,7 +23,6 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Uri
-import android.util.Log
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -348,6 +347,27 @@ open class UninitializedApp : Application() {
       TSLog.e(TAG, "restartVPN hit exception in startService(): $e")
     }
   }
+
+    fun startCapture() {
+        val intent = Intent(this, IPNService::class.java).apply { action = IPNService.ACTION_START_CAPTURE }
+        val pendingIntent =
+            PendingIntent.getService(
+                this, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        try {
+            pendingIntent.send()
+        } catch (e: Exception) {
+            TSLog.e(TAG, "startCapture hit exception: $e")
+        }
+    }
+
+    fun stopCapture() {
+        val intent = Intent(this, IPNService::class.java).apply { action = IPNService.ACTION_STOP_CAPTURE }
+        try {
+            startService(intent)
+        } catch (e: Exception) {
+            TSLog.e(TAG, "stopCapture hit exception in startService(): $e")
+        }
+    }
 
   fun createNotificationChannel(id: String, name: String, description: String, importance: Int) {
     val channel = NotificationChannel(id, name, importance)

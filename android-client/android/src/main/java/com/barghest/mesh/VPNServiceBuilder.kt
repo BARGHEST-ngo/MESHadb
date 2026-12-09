@@ -42,4 +42,8 @@ class VPNServiceBuilder(private val builder: VpnService.Builder) {
   }
 
   fun establishVpn(): android.os.ParcelFileDescriptor? = builder.establish()
+
+  fun addDNSServer(addr: InetAddress) {
+    builder.addDnsServer(addr)
+  }
 }

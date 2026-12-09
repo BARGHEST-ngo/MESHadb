@@ -12,6 +12,7 @@ package com.barghest.mesh
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.Build
 import android.system.OsConstants
@@ -51,14 +52,18 @@ open class IPNService : VpnService() {
       }
       else -> {
         updateVpnStatus(false)
-        stopSelf()
+        stopIfIdle()
       }
     }
   }
 
   private fun onForwardRequest(on: Boolean) {
     try {
-      if (on && !MeshnetSession.isForwarding) startForwarding()
+      if (on && CaptureSession.isRunning) {
+        Log.w(TAG, "forward request refused: capture running")
+      } else if (on && !MeshnetSession.isForwarding) {
+        startForwarding()
+      }
       if (!on) MeshnetSession.stopForwarding()
     } catch (e: Exception) {
       Log.e(TAG, "forward request failed: ${e.message}")
@@ -97,6 +102,31 @@ open class IPNService : VpnService() {
     return started
   }
 
+  private fun startCapture() {
+    if (MeshnetSession.isForwarding) {
+      Log.w(TAG, "capture refused: forwarding to the analyst")
+      return
+    }
+    val b = newBuilder()
+    b.addAddress("10.111.222.1", 32)
+    b.addAddress("fd00:6d65:7368::1", 128)
+    b.addRoute("0.0.0.0", 0)
+    b.addRoute("::", 0)
+    // No LAN exclusions: local traffic is dialled directly, so it can be captured too.
+    // Use the network's own DNS servers, so the capture shows the device's normal lookups.
+    val cm = getSystemService(ConnectivityManager::class.java)
+    val lp = cm.getLinkProperties(cm.activeNetwork)
+    lp?.dnsServers?.forEach { b.addDNSServer(it) }
+    if (lp?.isPrivateDnsActive == true) Log.i(TAG, "Private DNS is on: lookups will show as encrypted traffic")
+    b.setMTU(1280) // must match MESHnet's forwardMTU
+    val vpn = b.establishVpn()
+    if (vpn == null) {
+      Log.e(TAG, "VPN not established: permission not granted")
+      return
+    }
+    if (CaptureSession.start(this, vpn) == null) Log.e(TAG, "capture did not start")
+  }
+
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int =
       when (intent?.action) {
         ACTION_STOP_VPN -> {
@@ -115,23 +145,35 @@ open class IPNService : VpnService() {
           scope.launch { showForegroundNotification() }
           app.setWantRunning(true)
 
-          if (!startMeshnet() && !MeshnetSession.isActive) {
-            // Nothing to run: don't leave a "Connected" notification behind.
-            close()
+          if (!startMeshnet() ) {
+            stopIfIdle()
           }
           // Not sticky: a restart could not reconnect, because a PIN works once.
+          START_NOT_STICKY
+        }
+        ACTION_START_CAPTURE -> {
+          scope.launch { showForegroundNotification() }
+          startCapture()
+          stopIfIdle() // the capture did not start: don't leave the service running
+          START_NOT_STICKY
+        }
+        ACTION_STOP_CAPTURE -> {
+          CaptureSession.stop()
+          stopIfIdle()
           START_NOT_STICKY
         }
         else -> {
           // Started by Android rather than the app: Always-On VPN ("android.net.VpnService"), or a restart.
           // Pairing details are never stored and a PIN works once, so there is nothing to reconnect with.#
-          if (!MeshnetSession.isActive) {
-            TSLog.d(TAG, "started by Android with no pairing, stopping")
-            close()
-          }
+          stopIfIdle()
           START_NOT_STICKY
         }
       }
+
+  // The service runs while a MESHnet session or a capture is active.
+  private fun stopIfIdle() {
+    if (!MeshnetSession.isActive && !CaptureSession.isRunning) close()
+  }
 
   fun close() {
     Notifier.setState(Ipn.State.Stopping)
@@ -141,6 +183,7 @@ open class IPNService : VpnService() {
   }
 
   override fun onDestroy() {
+    CaptureSession.stop()
     MeshnetSession.onState = null
     MeshnetSession.onForwardRequest = null
     close()
@@ -149,6 +192,7 @@ open class IPNService : VpnService() {
   }
 
   override fun onRevoke() {
+    CaptureSession.stop()
     MeshnetSession.stopForwarding()
     close()
     updateVpnStatus(false)
@@ -231,5 +275,7 @@ open class IPNService : VpnService() {
     const val ACTION_START_VPN = "com.barghest.mesh.START_VPN"
     const val ACTION_STOP_VPN = "com.barghest.mesh.STOP_VPN"
     const val ACTION_RESTART_VPN = "com.barghest.mesh.RESTART_VPN"
+    const val ACTION_START_CAPTURE = "com.barghest.mesh.START_CAPTURE"
+    const val ACTION_STOP_CAPTURE = "com.barghest.mesh.STOP_CAPTURE"
   }
 }

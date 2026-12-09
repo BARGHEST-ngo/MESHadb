@@ -24,8 +24,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.barghest.mesh.ui.theme.meshBg
+import java.io.File
 
-private enum class MeshScreen { Home, Learn, Adb, Settings }
+private enum class MeshScreen { Home, Learn, Adb, Settings, Captures }
 
 /** Live backend wiring for the redesigned MESH client. */
 data class MeshLiveEnv(
@@ -35,6 +36,9 @@ data class MeshLiveEnv(
     val onStartSession: () -> Unit,
     val onEndSession: () -> Unit,
     val onOpenSplitTunnel: () -> Unit,
+    val capturing: Boolean,
+    val onCaptureChange: (Boolean) -> Unit,
+    val onExportCapture: (File) -> Unit,
 )
 
 /** Host for the redesigned MESH client; [onExit] fires when backing out of the root. */
@@ -55,6 +59,7 @@ fun MeshFlow(env: MeshLiveEnv, onExit: () -> Unit = {}) {
         when {
             endConfirm -> endConfirm = false           // dismiss the end-session sheet first
             screen == MeshScreen.Home -> onExit()
+            screen == MeshScreen.Captures -> go(MeshScreen.Settings)
             else -> go(MeshScreen.Home)
         }
     }
@@ -71,6 +76,10 @@ fun MeshFlow(env: MeshLiveEnv, onExit: () -> Unit = {}) {
     val settingsLive = remember(env) {
         MeshSettingsLive(
             onOpenSplitTunnel = env.onOpenSplitTunnel,
+            capturing = env.capturing,
+            canCapture = !env.connected,
+            onCaptureChange = env.onCaptureChange,
+            onOpenCaptures = { go(MeshScreen.Captures) }
         )
     }
 
@@ -94,6 +103,12 @@ fun MeshFlow(env: MeshLiveEnv, onExit: () -> Unit = {}) {
                     MeshScreen.Settings -> MeshSettingsScreen(
                         onBack = { go(MeshScreen.Home) },
                         live = settingsLive,
+                    )
+
+                    MeshScreen.Captures -> MeshCapturesScreen(
+                        onBack = { go(MeshScreen.Settings) },
+                        capturing = env.capturing,
+                        onExport = env.onExportCapture,
                     )
                 }
             }

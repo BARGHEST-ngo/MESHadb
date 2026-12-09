@@ -24,14 +24,17 @@ import android.database.ContentObserver
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.provider.DocumentsContract
 import android.provider.Settings
 import android.util.Base64
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
@@ -90,10 +93,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.barghest.mesh.mdm.MDMSettings
 import com.barghest.mesh.mdm.ShowHide
-import com.barghest.mesh.ui.notifier.Notifier
 import com.barghest.mesh.ui.theme.AppTheme
-import com.barghest.mesh.ui.util.AndroidTVUtil
-import com.barghest.mesh.ui.util.set
 import com.barghest.mesh.ui.util.universalFit
 import com.barghest.mesh.ui.model.Ipn
 import com.barghest.mesh.ui.view.ADBSetup
@@ -121,7 +121,6 @@ import com.barghest.mesh.ui.view.TaildropDirectoryPickerPrompt
 import com.barghest.mesh.ui.view.TailnetLockSetupView
 import com.barghest.mesh.ui.view.UserSwitcherNav
 import com.barghest.mesh.ui.view.UserSwitcherView
-import com.barghest.mesh.ui.view.onboarding.OnboardingScreen
 import com.barghest.mesh.ui.view.onboarding.QRScanStep
 import com.barghest.mesh.ui.viewModel.AppViewModel
 import com.barghest.mesh.ui.viewModel.LoginWithAuthKeyViewModel
@@ -133,10 +132,7 @@ import com.barghest.mesh.ui.viewModel.SettingsNav
 import com.barghest.mesh.util.ShareFileHelper
 import com.barghest.mesh.util.TSLog
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -147,6 +143,9 @@ import java.io.InputStreamReader
 class MainActivity : ComponentActivity() {
     private lateinit var navController: NavHostController
     private lateinit var vpnPermissionLauncher: ActivityResultLauncher<Intent>
+    private lateinit var capturePermissionLauncher: ActivityResultLauncher<Intent>
+    private lateinit var exportLauncher: ActivityResultLauncher<String>
+    private var pendingExport: File? = null
     private lateinit var appViewModel: AppViewModel
     private lateinit var viewModel: MainViewModel
 
@@ -217,6 +216,40 @@ class MainActivity : ComponentActivity() {
                                 viewModel.showVPNPermissionLauncherIfUnauthorized()
                             }.setNegativeButton(R.string.cancel, null)
                             .show()
+                    }
+                }
+            }
+        capturePermissionLauncher =
+            registerForActivityResult(VpnPermissionContract()) { granted ->
+                if (granted) {
+                    appViewModel.setVpnPrepared(true)
+                    App.get().startCapture()
+                } else {
+                    TSLog.d("VpnPermission", "capture: permission denied")
+                }
+            }
+        exportLauncher =
+            registerForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.tcpdump.pcap")) { uri ->
+                val file = pendingExport
+                pendingExport = null
+                if (uri == null || file == null) return@registerForActivityResult // user cancelled
+                lifecycleScope.launch(Dispatchers.IO) {
+                    val ok = try {
+                        contentResolver.openOutputStream(uri)?.use { out ->
+                            file.inputStream().use { it.copyTo(out) }
+                        } != null
+                    } catch (e: Exception) {
+                        TSLog.e("CaptureExport", "export of ${file.name} failed: ${e.message}")
+                        false
+                    }
+                    // Don't leave a half-written copy behind.
+                    if (!ok) runCatching { DocumentsContract.deleteDocument(contentResolver, uri) }
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            if (ok) R.string.mesh_captures_exported else R.string.mesh_captures_export_failed,
+                            Toast.LENGTH_SHORT,
+                        ).show()
                     }
                 }
             }
@@ -511,9 +544,10 @@ class MainActivity : ComponentActivity() {
                                 val ipnState by viewModel.ipnState.collectAsState(initial = Ipn.State.NoState)
                                 val vpnActive by appViewModel.vpnActive.collectAsState(initial = false)
                                 val netmap by viewModel.netmap.collectAsState(initial = null)
+                                val capturing by CaptureSession.active.collectAsState()
                                 // Map IPN state -> UI env once per backend change, not on every recomposition,
                                 // so MeshFlow's subtree can skip while a session streams netmap updates.
-                                val env = remember(ipnState, vpnActive, netmap, adbWifiEnabled) {
+                                val env = remember(ipnState, vpnActive, netmap, adbWifiEnabled, capturing) {
                                     val peer = netmap?.Peers?.firstOrNull()
                                     val analyst = peer?.let {
                                         MeshDefaults.analyst.copy(
@@ -528,6 +562,9 @@ class MainActivity : ComponentActivity() {
                                         onStartSession = { showQRScanFromHome = true },
                                         onEndSession = { viewModel.toggleVpn(desiredState = false) },
                                         onOpenSplitTunnel = { navController.navigate("splitTunneling") },
+                                        capturing = capturing,
+                                        onCaptureChange = { on -> if (on) startCapture() else App.get().stopCapture() },
+                                        onExportCapture = {exportCapture(it)},
                                     )
                                 }
                                 MeshFlow(env = env, onExit = { moveTaskToBack(true) })
@@ -687,6 +724,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun startCapture() {
+        val consent = VpnService.prepare(this)
+        if (consent != null) capturePermissionLauncher.launch(consent) else App.get().startCapture()
+    }
+
+    private fun exportCapture(file: File) {
+        pendingExport = file
+        exportLauncher.launch(file.name) // suggested name in the save dialog
     }
 
     private fun processMeshUri(uri: Uri) {
