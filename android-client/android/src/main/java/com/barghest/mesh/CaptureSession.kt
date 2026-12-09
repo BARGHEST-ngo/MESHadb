@@ -71,4 +71,13 @@ object CaptureSession {
         Log.d(TAG, "capture stopped: ${r.file.name}")
         return Result(r.file, err)
     }
+
+    @Synchronized
+    fun saved(context: Context): List<File> {
+        val recording = running?.file
+        return capturesDir(context)
+            .listFiles { f -> f.extension == "pcap" && f != recording }
+            ?.sortedByDescending { it.name }
+            ?: emptyList()
+    }
 }

@@ -444,6 +444,15 @@
     <string name="mesh_set_capture_on">Recording…</string>
     <string name="mesh_set_capture_busy">End the session to start a capture</string>
 
+    <string name="mesh_set_captures">Saved captures</string>
+    <string name="mesh_set_captures_sub">Export recorded traffic</string>
+    <string name="mesh_captures_topbar">Saved captures</string>
+    <string name="mesh_captures_warning">These files contain this device\'s network traffic. Only save them somewhere you trust.</string>
+    <string name="mesh_captures_empty">No captures yet.</string>
+    <string name="mesh_captures_export">Export</string>
+    <string name="mesh_captures_exported">Capture exported</string>
+    <string name="mesh_captures_export_failed">Export failed</string>
+
     <!-- Learn -->
     <string name="mesh_learn_topbar">How a session works</string>
     <string name="mesh_learn_intro">A session is a temporary, private connection between your phone (the peer node) and an authority node you trust. Here\'s the whole thing, start to finish.</string>

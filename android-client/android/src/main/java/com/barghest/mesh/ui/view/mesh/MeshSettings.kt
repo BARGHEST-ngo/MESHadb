@@ -92,6 +92,7 @@ data class MeshSettingsLive(
     val capturing: Boolean,
     val canCapture: Boolean,
     val onCaptureChange: (Boolean) -> Unit,
+    val onOpenCaptures: () -> Unit,
 )
 
 @Composable
@@ -119,6 +120,11 @@ fun MeshSettingsScreen(onBack: () -> Unit, live: MeshSettingsLive) {
                     onClick = if (live.capturing || live.canCapture) toggle else null,
                     control = { TintedSwitch(live.capturing, { live.onCaptureChange(it) }, enabled = live.capturing || live.canCapture) },
                 )
+                MeshDivider()
+                SettingRow("file",
+                    stringResource(R.string.mesh_set_captures),
+                    stringResource(R.string.mesh_set_captures_sub),
+                    onClick = live.onOpenCaptures)
             }
             Group(stringResource(R.string.mesh_set_group_about)) {
                 SettingRow("info", stringResource(R.string.mesh_set_version, AppVersion.Short()), stringResource(R.string.mesh_set_source), onClick = { uriHandler.openUri(Links.SOURCE_REPO_URL) })

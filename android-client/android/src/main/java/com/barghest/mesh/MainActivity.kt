@@ -30,15 +30,16 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.provider.DocumentsContract
 import android.provider.Settings
 import android.util.Base64
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.result.registerForActivityResult
 import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -92,10 +93,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.barghest.mesh.mdm.MDMSettings
 import com.barghest.mesh.mdm.ShowHide
-import com.barghest.mesh.ui.notifier.Notifier
 import com.barghest.mesh.ui.theme.AppTheme
-import com.barghest.mesh.ui.util.AndroidTVUtil
-import com.barghest.mesh.ui.util.set
 import com.barghest.mesh.ui.util.universalFit
 import com.barghest.mesh.ui.model.Ipn
 import com.barghest.mesh.ui.view.ADBSetup
@@ -123,7 +121,6 @@ import com.barghest.mesh.ui.view.TaildropDirectoryPickerPrompt
 import com.barghest.mesh.ui.view.TailnetLockSetupView
 import com.barghest.mesh.ui.view.UserSwitcherNav
 import com.barghest.mesh.ui.view.UserSwitcherView
-import com.barghest.mesh.ui.view.onboarding.OnboardingScreen
 import com.barghest.mesh.ui.view.onboarding.QRScanStep
 import com.barghest.mesh.ui.viewModel.AppViewModel
 import com.barghest.mesh.ui.viewModel.LoginWithAuthKeyViewModel
@@ -135,10 +132,7 @@ import com.barghest.mesh.ui.viewModel.SettingsNav
 import com.barghest.mesh.util.ShareFileHelper
 import com.barghest.mesh.util.TSLog
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -150,6 +144,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var navController: NavHostController
     private lateinit var vpnPermissionLauncher: ActivityResultLauncher<Intent>
     private lateinit var capturePermissionLauncher: ActivityResultLauncher<Intent>
+    private lateinit var exportLauncher: ActivityResultLauncher<String>
+    private var pendingExport: File? = null
     private lateinit var appViewModel: AppViewModel
     private lateinit var viewModel: MainViewModel
 
@@ -230,6 +226,31 @@ class MainActivity : ComponentActivity() {
                     App.get().startCapture()
                 } else {
                     TSLog.d("VpnPermission", "capture: permission denied")
+                }
+            }
+        exportLauncher =
+            registerForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.tcpdump.pcap")) { uri ->
+                val file = pendingExport
+                pendingExport = null
+                if (uri == null || file == null) return@registerForActivityResult // user cancelled
+                lifecycleScope.launch(Dispatchers.IO) {
+                    val ok = try {
+                        contentResolver.openOutputStream(uri)?.use { out ->
+                            file.inputStream().use { it.copyTo(out) }
+                        } != null
+                    } catch (e: Exception) {
+                        TSLog.e("CaptureExport", "export of ${file.name} failed: ${e.message}")
+                        false
+                    }
+                    // Don't leave a half-written copy behind.
+                    if (!ok) runCatching { DocumentsContract.deleteDocument(contentResolver, uri) }
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            if (ok) R.string.mesh_captures_exported else R.string.mesh_captures_export_failed,
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
                 }
             }
         viewModel.setVpnPermissionLauncher(vpnPermissionLauncher)
@@ -543,6 +564,7 @@ class MainActivity : ComponentActivity() {
                                         onOpenSplitTunnel = { navController.navigate("splitTunneling") },
                                         capturing = capturing,
                                         onCaptureChange = { on -> if (on) startCapture() else App.get().stopCapture() },
+                                        onExportCapture = {exportCapture(it)},
                                     )
                                 }
                                 MeshFlow(env = env, onExit = { moveTaskToBack(true) })
@@ -707,6 +729,11 @@ class MainActivity : ComponentActivity() {
     private fun startCapture() {
         val consent = VpnService.prepare(this)
         if (consent != null) capturePermissionLauncher.launch(consent) else App.get().startCapture()
+    }
+
+    private fun exportCapture(file: File) {
+        pendingExport = file
+        exportLauncher.launch(file.name) // suggested name in the save dialog
     }
 
     private fun processMeshUri(uri: Uri) {
