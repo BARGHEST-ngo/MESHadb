@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.barghest.meshnet.meshnetmobile.LocalForwarder
 import org.barghest.meshnet.meshnetmobile.Meshnetmobile
 import java.io.File
+import java.time.Duration
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.Instant
@@ -19,27 +20,25 @@ import java.time.Instant
 // CaptureSession records the device's traffic to a pcap file without requiring a MESHnet connection
 object CaptureSession {
     private const val TAG = "CaptureSession"
-    private val fileTime = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HHmmss'Z'").withZone(
-        ZoneOffset.UTC)
-
+    data class Recording(val startedAt: Instant, val endsAt: Instant?)
+    private val _state = MutableStateFlow<Recording?>(null)
+    val state: StateFlow<Recording?> = _state.asStateFlow()
+    val isRunning: Boolean get() = _state.value != null
+    private val fileTime = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HHmmss'Z'").withZone(ZoneOffset.UTC)
     class Result(val file: File, val error: String?)
-
     private class Running(val forwarder: LocalForwarder, val file: File)
     private var running: Running? = null
-    private val _active = MutableStateFlow(false)
-    val active: StateFlow<Boolean> = _active.asStateFlow()
-    val isRunning: Boolean get() = _active.value
 
     fun capturesDir(context: Context): File = File(context.filesDir, "captures").apply { mkdirs() }
 
     @Synchronized
-    fun start(context: Context, vpn: ParcelFileDescriptor): File? {
+    fun start(context: Context, vpn: ParcelFileDescriptor, duration: Duration?): File? {
         if (running != null) {
             vpn.close()
             return null
         }
-
-        val out = File(capturesDir(context), "capture-${fileTime.format(Instant.now())}.pcap")
+        val now = Instant.now()
+        val out = File(capturesDir(context), "capture-${fileTime.format(now)}.pcap")
         return try {
             val capture = ParcelFileDescriptor.open(
                 out,
@@ -49,7 +48,7 @@ object CaptureSession {
             // MESHnet owns both fds from here, and closes them on error too.
             val forwarder = Meshnetmobile.startLocalForwarding(vpn.detachFd().toLong(), capture.detachFd().toLong())
             running = Running(forwarder, out)
-            _active.value = true
+           _state.value = Recording(now, duration?.let {now.plus(it)})
             Log.d(TAG, "capture started: ${out.name}")
             out
         } catch (e: Exception) {
@@ -63,7 +62,7 @@ object CaptureSession {
     fun stop(): Result? {
         val r = running ?: return null
         running = null
-        _active.value = false
+        _state.value = null
 
         r.forwarder.stop()
         val err = r.forwarder.captureErr().ifEmpty { null }

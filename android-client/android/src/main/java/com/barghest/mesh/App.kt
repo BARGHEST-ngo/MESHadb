@@ -348,8 +348,12 @@ open class UninitializedApp : Application() {
     }
   }
 
-    fun startCapture() {
-        val intent = Intent(this, IPNService::class.java).apply { action = IPNService.ACTION_START_CAPTURE }
+    // 0 - until stopped
+    fun startCapture(minutes: Long = 0) {
+        val intent = Intent(this, IPNService::class.java).apply {
+            action = IPNService.ACTION_START_CAPTURE
+            putExtra(IPNService.EXTRA_CAPTURE_MINUTES, minutes)
+        }
         val pendingIntent =
             PendingIntent.getService(
                 this, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)

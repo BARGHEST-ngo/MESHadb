@@ -37,7 +37,8 @@ data class MeshLiveEnv(
     val onEndSession: () -> Unit,
     val onOpenSplitTunnel: () -> Unit,
     val capturing: Boolean,
-    val onCaptureChange: (Boolean) -> Unit,
+    val onStartCapture: (minutes: Long) -> Unit,
+    val onStopCapture: () -> Unit,
     val onExportCapture: (File) -> Unit,
 )
 
@@ -47,6 +48,7 @@ fun MeshFlow(env: MeshLiveEnv, onExit: () -> Unit = {}) {
     val cs = MaterialTheme.colorScheme
     var screen by remember { mutableStateOf(MeshScreen.Home) }
     var endConfirm by remember { mutableStateOf(false) }
+    var captureSheet by remember {mutableStateOf(false)}
 
     val connected = env.connected
     val analyst = env.analyst ?: MeshDefaults.analyst
@@ -57,6 +59,7 @@ fun MeshFlow(env: MeshLiveEnv, onExit: () -> Unit = {}) {
 
     BackHandler(enabled = true) {
         when {
+            captureSheet -> captureSheet = false
             endConfirm -> endConfirm = false           // dismiss the end-session sheet first
             screen == MeshScreen.Home -> onExit()
             screen == MeshScreen.Captures -> go(MeshScreen.Settings)
@@ -78,7 +81,7 @@ fun MeshFlow(env: MeshLiveEnv, onExit: () -> Unit = {}) {
             onOpenSplitTunnel = env.onOpenSplitTunnel,
             capturing = env.capturing,
             canCapture = !env.connected,
-            onCaptureChange = env.onCaptureChange,
+            onCaptureChange = { on -> if (on) captureSheet = true else env.onStopCapture()},
             onOpenCaptures = { go(MeshScreen.Captures) }
         )
     }
@@ -116,4 +119,8 @@ fun MeshFlow(env: MeshLiveEnv, onExit: () -> Unit = {}) {
     }
 
     if (endConfirm) MeshConfirmSheet(onCancel = { endConfirm = false }, onConfirm = { endConfirm = false; env.onEndSession() })
+    if (captureSheet) MeshCaptureSheet(
+        onCancel = {captureSheet = false},
+        onStart = {captureSheet = false; env.onStartCapture(it)},
+    )
 }

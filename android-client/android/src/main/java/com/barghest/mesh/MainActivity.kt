@@ -12,6 +12,7 @@ package com.barghest.mesh
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlarmManager
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
@@ -40,6 +41,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.registerForActivityResult
 import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -139,11 +141,13 @@ import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
+import androidx.core.net.toUri
 
 class MainActivity : ComponentActivity() {
     private lateinit var navController: NavHostController
     private lateinit var vpnPermissionLauncher: ActivityResultLauncher<Intent>
     private lateinit var capturePermissionLauncher: ActivityResultLauncher<Intent>
+    private lateinit var exactAlarmLauncher: ActivityResultLauncher<Intent>
     private lateinit var exportLauncher: ActivityResultLauncher<String>
     private var pendingExport: File? = null
     private lateinit var appViewModel: AppViewModel
@@ -162,6 +166,7 @@ class MainActivity : ComponentActivity() {
     private var pinDialogCallback: ((String) -> Unit)? = null
     private var showQRScanFromHome by mutableStateOf(false)
     private var adbWifiEnabled by mutableStateOf(false)
+    private var pendingCaptureMinutes = 0L
 
     private fun Context.isLandscapeCapable(): Boolean =
         (resources.configuration.screenLayout and SCREENLAYOUT_SIZE_MASK) >=
@@ -223,10 +228,14 @@ class MainActivity : ComponentActivity() {
             registerForActivityResult(VpnPermissionContract()) { granted ->
                 if (granted) {
                     appViewModel.setVpnPrepared(true)
-                    App.get().startCapture()
+                    App.get().startCapture(pendingCaptureMinutes)
                 } else {
                     TSLog.d("VpnPermission", "capture: permission denied")
                 }
+            }
+        exactAlarmLauncher =
+            registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+                startCaptureWithVpnConsent(pendingCaptureMinutes)
             }
         exportLauncher =
             registerForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.tcpdump.pcap")) { uri ->
@@ -544,10 +553,10 @@ class MainActivity : ComponentActivity() {
                                 val ipnState by viewModel.ipnState.collectAsState(initial = Ipn.State.NoState)
                                 val vpnActive by appViewModel.vpnActive.collectAsState(initial = false)
                                 val netmap by viewModel.netmap.collectAsState(initial = null)
-                                val capturing by CaptureSession.active.collectAsState()
+                                val recording by CaptureSession.state.collectAsState()
                                 // Map IPN state -> UI env once per backend change, not on every recomposition,
                                 // so MeshFlow's subtree can skip while a session streams netmap updates.
-                                val env = remember(ipnState, vpnActive, netmap, adbWifiEnabled, capturing) {
+                                val env = remember(ipnState, vpnActive, netmap, adbWifiEnabled, recording) {
                                     val peer = netmap?.Peers?.firstOrNull()
                                     val analyst = peer?.let {
                                         MeshDefaults.analyst.copy(
@@ -562,8 +571,9 @@ class MainActivity : ComponentActivity() {
                                         onStartSession = { showQRScanFromHome = true },
                                         onEndSession = { viewModel.toggleVpn(desiredState = false) },
                                         onOpenSplitTunnel = { navController.navigate("splitTunneling") },
-                                        capturing = capturing,
-                                        onCaptureChange = { on -> if (on) startCapture() else App.get().stopCapture() },
+                                        capturing = recording != null,
+                                        onStartCapture = {startCapture(it)},
+                                        onStopCapture = { App.get().stopCapture() },
                                         onExportCapture = {exportCapture(it)},
                                     )
                                 }
@@ -726,9 +736,35 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun startCapture() {
+    private fun startCaptureWithVpnConsent(minutes: Long = 0) {
         val consent = VpnService.prepare(this)
-        if (consent != null) capturePermissionLauncher.launch(consent) else App.get().startCapture()
+        if (consent != null) {
+            pendingCaptureMinutes = minutes
+            capturePermissionLauncher.launch(consent)
+        } else {
+            App.get().startCapture(minutes)
+        }
+    }
+
+    private fun startCapture(minutes: Long = 0) {
+        if (minutes > 0 &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            !getSystemService(AlarmManager::class.java).canScheduleExactAlarms()) {
+            pendingCaptureMinutes = minutes
+            AlertDialog.Builder(this)
+                .setTitle(R.string.capture_exact_alarm_title)
+                .setMessage(R.string.capture_exact_alarm_body)
+                .setPositiveButton(R.string.capture_exact_alarm_allow) { _, _ ->
+                    exactAlarmLauncher.launch(
+                        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:$packageName".toUri()))
+                }
+                .setNegativeButton(R.string.capture_exact_alarm_skip) { _, _ ->
+                    startCaptureWithVpnConsent(minutes)
+                }
+                .show()
+            return
+        }
+        startCaptureWithVpnConsent(minutes)
     }
 
     private fun exportCapture(file: File) {

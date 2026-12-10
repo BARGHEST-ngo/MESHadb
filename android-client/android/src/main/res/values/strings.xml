@@ -453,6 +453,19 @@
     <string name="mesh_captures_exported">Capture exported</string>
     <string name="mesh_captures_export_failed">Export failed</string>
 
+    <string name="mesh_capture_sheet_title">How long should the capture run?</string>
+    <string name="mesh_capture_sheet_body">Capture stops when the time is up. You can stop it manually in Settings.</string>
+    <string name="mesh_capture_15m">15 minutes</string>
+    <string name="mesh_capture_30m">30 minutes</string>
+    <string name="mesh_capture_1h">1 hour</string>
+    <string name="mesh_capture_2h">2 hours</string>
+    <string name="mesh_capture_until_stopped">Until stopped</string>
+
+    <string name="capture_exact_alarm_title">Stop on time?</string>
+    <string name="capture_exact_alarm_body">To end the capture exactly when you chose, MESH needs the \"Alarms &amp; reminders\" permission. Without it, the capture may run longer than you chose.</string>
+    <string name="capture_exact_alarm_allow">Allow</string>
+    <string name="capture_exact_alarm_skip">Start anyway</string>
+
     <!-- Learn -->
     <string name="mesh_learn_topbar">How a session works</string>
     <string name="mesh_learn_intro">A session is a temporary, private connection between your phone (the peer node) and an authority node you trust. Here\'s the whole thing, start to finish.</string>
