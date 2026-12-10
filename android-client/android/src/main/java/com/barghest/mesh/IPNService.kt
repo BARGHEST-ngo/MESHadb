@@ -9,12 +9,14 @@
 // under AGPL-3.0-or-later. See LICENSE for details.
 package com.barghest.mesh
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.Build
+import android.os.SystemClock
 import android.system.OsConstants
 import android.util.Log
 import com.barghest.mesh.mdm.MDMSettings
@@ -24,6 +26,7 @@ import com.barghest.mesh.util.TSLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.time.Duration
 
 open class IPNService : VpnService() {
   private val TAG = "IPNService"
@@ -102,11 +105,17 @@ open class IPNService : VpnService() {
     return started
   }
 
-  private fun startCapture() {
+  private fun startCapture(duration: Duration?) {
+    if (CaptureSession.isRunning) {
+      Log.w(TAG, "capture already running")
+      return
+    }
+
     if (MeshnetSession.isForwarding) {
       Log.w(TAG, "capture refused: forwarding to the analyst")
       return
     }
+
     val b = newBuilder()
     b.addAddress("10.111.222.1", 32)
     b.addAddress("fd00:6d65:7368::1", 128)
@@ -124,7 +133,37 @@ open class IPNService : VpnService() {
       Log.e(TAG, "VPN not established: permission not granted")
       return
     }
-    if (CaptureSession.start(this, vpn) == null) Log.e(TAG, "capture did not start")
+    if (CaptureSession.start(this, vpn, duration) == null){
+      Log.e(TAG, "capture did not start")
+      return
+    }
+    if (duration != null) {
+      scheduleCaptureStop(duration)
+    }
+  }
+
+  private fun captureStopIntent(): PendingIntent =
+    PendingIntent.getService(
+      this, REQUEST_CAPTURE_STOP,
+      Intent(this, IPNService::class.java).setAction(ACTION_STOP_CAPTURE),
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+  // Fires even in deep sleep, where coroutine and Handler timers pause.
+  private fun scheduleCaptureStop(d: Duration) {
+    val am = getSystemService(AlarmManager::class.java)
+    val at = SystemClock.elapsedRealtime() + d.toMillis()
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()) {
+      am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, captureStopIntent())
+    } else {
+      Log.w(TAG, "exact alarms not allowed: capture may run over")
+      am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, captureStopIntent())
+    }
+  }
+
+  // Every way a capture ends goes through here, so no stale alarm is left behind.
+  private fun stopCapture() {
+    getSystemService(AlarmManager::class.java).cancel(captureStopIntent())
+    CaptureSession.stop()
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int =
@@ -153,12 +192,14 @@ open class IPNService : VpnService() {
         }
         ACTION_START_CAPTURE -> {
           scope.launch { showForegroundNotification() }
-          startCapture()
+          val minutes = intent.getLongExtra(EXTRA_CAPTURE_MINUTES, 0)
+          startCapture(if (minutes > 0) Duration.ofMinutes(minutes) else null)
           stopIfIdle() // the capture did not start: don't leave the service running
           START_NOT_STICKY
         }
         ACTION_STOP_CAPTURE -> {
-          CaptureSession.stop()
+          Log.d(TAG, "stop capture requested")
+          stopCapture()
           stopIfIdle()
           START_NOT_STICKY
         }
@@ -183,7 +224,7 @@ open class IPNService : VpnService() {
   }
 
   override fun onDestroy() {
-    CaptureSession.stop()
+    stopCapture()
     MeshnetSession.onState = null
     MeshnetSession.onForwardRequest = null
     close()
@@ -192,7 +233,7 @@ open class IPNService : VpnService() {
   }
 
   override fun onRevoke() {
-    CaptureSession.stop()
+    stopCapture()
     MeshnetSession.stopForwarding()
     close()
     updateVpnStatus(false)
@@ -277,5 +318,7 @@ open class IPNService : VpnService() {
     const val ACTION_RESTART_VPN = "com.barghest.mesh.RESTART_VPN"
     const val ACTION_START_CAPTURE = "com.barghest.mesh.START_CAPTURE"
     const val ACTION_STOP_CAPTURE = "com.barghest.mesh.STOP_CAPTURE"
+    const val EXTRA_CAPTURE_MINUTES = "com.barghest.mesh.CAPTURE_MINUTES" // 0 or absent: until stopped
+    private const val REQUEST_CAPTURE_STOP = 1
   }
 }
