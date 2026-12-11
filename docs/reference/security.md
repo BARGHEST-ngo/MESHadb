@@ -39,6 +39,7 @@ This page describes what MESHadb protects, what it does not, and how to use it s
 - **A compromised analyst** - Whoever controls `meshcli` has ADB access to the device for the session. Run it on a hardened, dedicated machine
 - **What happens over ADB** - With ADB, the analyst can read logs, copy files, install apps and change settings. The device owner's consent is the control here
 - **Wireless debugging on other networks** - While Wireless debugging is on, adbd listens on every network interface, not only through MESHnet. Other devices on the same Wi-Fi, and sometimes over mobile data, can reach its ports. They still need a paired key or the on-screen pairing code
+
 ### Relays
 
 The current release uses tailcat's default relay map, which points at free, rate-limited [DERP](https://github.com/tailscale/tailscale/tree/main/cmd/derper#derp) relays run by Tailscale. They are used to set up every session and carry its traffic when no direct path is possible. They cannot decrypt traffic, but they see the metadata listed above. Choosing your own relays is not yet configurable.
