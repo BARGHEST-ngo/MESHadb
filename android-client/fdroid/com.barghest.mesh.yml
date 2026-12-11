@@ -6,13 +6,10 @@ License: AGPL-3.0-or-later
 WebSite: https://barghest.asia/work/mesh/
 SourceCode: https://github.com/BARGHEST-ngo/MESH
 IssueTracker: https://github.com/BARGHEST-ngo/MESH/issues
-
 AutoName: MESH
-
 RepoType: git
 Repo: https://github.com/BARGHEST-ngo/MESH
 Binaries: https://github.com/BARGHEST-ngo/MESH/releases/download/v%v/mesh-%v.apk
-
 Builds:
   - versionName: 0.1.4-alpha
     versionCode: 360
@@ -27,8 +24,7 @@ Builds:
     prebuild:
       - echo -e "\norg.gradle.jvmargs=-Xmx4096m" >> gradle.properties
       - sdkmanager 'platforms;android-34' 'platform-tools' 'build-tools;36.0.0'
-      - sed -i -e 's|$(ANDROID_HOME)/cmdline-tools/latest/bin/sdkmanager|sdkmanager|g'
-        -e 's/list_installed/list/' ../Makefile
+      - sed -i -e 's|$(ANDROID_HOME)/cmdline-tools/latest/bin/sdkmanager|sdkmanager|g' -e 's/list_installed/list/' ../Makefile
       - sed -i -e 's/getVersionProperty("VERSION_LONG")/"$$VERSION$$"/' build.gradle
     scandelete:
       - tailscale
@@ -51,8 +47,7 @@ Builds:
     prebuild:
       - echo -e "\norg.gradle.jvmargs=-Xmx4096m" >> gradle.properties
       - sdkmanager 'platforms;android-34' 'platform-tools' 'build-tools;36.0.0'
-      - sed -i -e 's|$(ANDROID_HOME)/cmdline-tools/latest/bin/sdkmanager|sdkmanager|g'
-        -e 's/list_installed/list/' ../Makefile
+      - sed -i -e 's|$(ANDROID_HOME)/cmdline-tools/latest/bin/sdkmanager|sdkmanager|g' -e 's/list_installed/list/' ../Makefile
       - sed -i -e 's/getVersionProperty("VERSION_LONG")/"$$VERSION$$"/' build.gradle
     scandelete:
       - tailscale
@@ -137,8 +132,7 @@ Builds:
     subdir: android-client/android
     sudo:
       - curl -sSfL -o /tmp/go.tar.gz https://go.dev/dl/go1.27.4.linux-amd64.tar.gz
-      - echo "7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840  /tmp/go.tar.gz"
-        | sha256sum -c -
+      - echo "7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840  /tmp/go.tar.gz" | sha256sum -c -
       - tar -C /opt -xzf /tmp/go.tar.gz
     gradle:
       - yes
@@ -161,8 +155,7 @@ Builds:
     subdir: android-client/android
     sudo:
       - curl -sSfL -o /tmp/go.tar.gz https://go.dev/dl/go1.27.4.linux-amd64.tar.gz
-      - echo "7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840  /tmp/go.tar.gz"
-        | sha256sum -c -
+      - echo "7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840  /tmp/go.tar.gz" | sha256sum -c -
       - tar -C /opt -xzf /tmp/go.tar.gz
     gradle:
       - yes
@@ -185,8 +178,7 @@ Builds:
     subdir: android-client/android
     sudo:
       - curl -sSfL -o /tmp/go.tar.gz https://go.dev/dl/go1.27.4.linux-amd64.tar.gz
-      - echo "7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840  /tmp/go.tar.gz"
-        | sha256sum -c -
+      - echo "7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840  /tmp/go.tar.gz" | sha256sum -c -
       - tar -C /opt -xzf /tmp/go.tar.gz
     gradle:
       - yes
@@ -203,9 +195,30 @@ Builds:
       - cp $$MESHnet$$/build/meshnet.aar libs/meshnet.aar
     ndk: r28c
 
+  - versionName: 1.1.1-beta
+    versionCode: 369
+    commit: v1.1.1-beta
+    subdir: android-client/android
+    sudo:
+      - curl -sSfL -o /tmp/go.tar.gz https://go.dev/dl/go1.27.4.linux-amd64.tar.gz
+      - echo "7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840  /tmp/go.tar.gz" | sha256sum -c -
+      - tar -C /opt -xzf /tmp/go.tar.gz
+    gradle:
+      - yes
+    srclibs:
+      - MESHnet@v0.3.0-alpha
+    prebuild:
+      - echo -e "\norg.gradle.jvmargs=-Xmx4096m" >> gradle.properties
+      - sdkmanager 'platforms;android-36' 'platform-tools' 'build-tools;36.0.0'
+      - sed -i -e 's/getVersionProperty("VERSION_LONG")/"$$VERSION$$"/' build.gradle
+    build:
+      - export PATH=/opt/go/bin:$PATH GOTOOLCHAIN=local
+      - ANDROID_NDK_HOME=$$NDK$$ $$MESHnet$$/scripts/build-aar.sh
+      - mkdir -p libs
+      - cp $$MESHnet$$/build/meshnet.aar libs/meshnet.aar
+    ndk: r28c
 AllowedAPKSigningKeys: 57ee4b4302bf4f6d5269588d6b4cf8160294c1500dba8c567ec0dfa96d298497
-
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 1.1.0-beta
-CurrentVersionCode: 368
+CurrentVersion: 1.1.1-beta
+CurrentVersionCode: 369
