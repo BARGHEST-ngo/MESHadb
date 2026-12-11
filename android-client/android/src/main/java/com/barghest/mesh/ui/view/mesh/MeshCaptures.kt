@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -65,7 +66,9 @@ fun MeshCaptureSheet(onCancel: () -> Unit, onStart: (minutes: Long) -> Unit) {
                 .fillMaxWidth()
                 .background(cs.meshBgRaised, shape)
                 .border(1.dp, cs.meshBorder, shape)
-                .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 24.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 24.dp)
+                .navigationBarsPadding()               // lift the buttons above the nav bar
+            .   verticalScroll(rememberScrollState()), // large fonts: scroll instead of clipping
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(Modifier.padding(bottom = 18.dp).width(38.dp).height(4.dp).background(cs.meshBorderHi, RoundedCornerShape(2.dp)))

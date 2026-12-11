@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -203,7 +204,8 @@ fun MeshConfirmSheet(onCancel: () -> Unit, onConfirm: () -> Unit) {
                 .fillMaxWidth()
                 .background(cs.meshBgRaised, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
                 .border(1.dp, cs.meshBorder, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 24.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 24.dp)
+                .navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(Modifier.padding(bottom = 18.dp).width(38.dp).height(4.dp).background(cs.meshBorderHi, RoundedCornerShape(2.dp)))
